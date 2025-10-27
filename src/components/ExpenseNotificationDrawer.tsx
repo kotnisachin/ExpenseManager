@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import {
-    Alert,
-    Dimensions,
-    Modal,
-    ScrollView,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  Modal,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DetectedExpense } from '../services/messageAnalysis';
 import { formatCurrency } from '../utils/currency';
 import { formatDate } from '../utils/dates';
@@ -23,7 +23,7 @@ interface ExpenseNotificationDrawerProps {
   onDismissExpense: (expenseId: string) => void;
 }
 
-const { height: screenHeight } = Dimensions.get('window');
+// const { height: screenHeight } = Dimensions.get('window');
 
 export function ExpenseNotificationDrawer({
   visible,
@@ -32,6 +32,7 @@ export function ExpenseNotificationDrawer({
   onConfirmExpense,
   onDismissExpense,
 }: ExpenseNotificationDrawerProps) {
+  const insets = useSafeAreaInsets();
   const [editingExpense, setEditingExpense] = useState<DetectedExpense | null>(null);
   const [userShare, setUserShare] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
@@ -104,7 +105,7 @@ export function ExpenseNotificationDrawer({
           Original message:
         </Text>
         <Text className="text-sm text-gray-800 dark:text-gray-200 italic">
-          "{expense.messageContent}"
+          &quot;{expense.messageContent}&quot;
         </Text>
       </View>
 
@@ -119,32 +120,30 @@ export function ExpenseNotificationDrawer({
         </View>
       )}
 
-      <View className="flex-row space-x-2">
+      <View className="flex-row gap-4">
         <Button
+          title="Track This"
           onPress={() => handleEditExpense(expense)}
           className="flex-1 bg-blue-500"
-        >
-          <Text className="text-white font-medium">Track This</Text>
-        </Button>
+        />
         <Button
+          title="Dismiss"
           onPress={() => handleDismiss(expense.id)}
-          variant="outlined"
+          variant="outline"
           className="flex-1"
-        >
-          <Text className="text-gray-600 dark:text-gray-400 font-medium">Dismiss</Text>
-        </Button>
+        />
       </View>
     </Card>
   );
 
   const renderEditModal = () => (
-    <Modal
-      visible={!!editingExpense}
-      animationType="slide"
-      presentationStyle="pageSheet"
-    >
-      <View className="flex-1 bg-gray-50 dark:bg-neutral-950">
-        <View className="flex-row items-center justify-between p-4 border-b border-gray-200 dark:border-neutral-800">
+      <Modal
+        visible={!!editingExpense}
+        animationType="slide"
+        presentationStyle="pageSheet"
+      >
+        <View className="flex-1 bg-gray-50 dark:bg-neutral-950" style={{ paddingTop: insets.top }}>
+          <View className="flex-row items-center justify-between p-4 border-b border-gray-200 dark:border-neutral-800">
           <Text className="text-xl font-semibold text-gray-900 dark:text-white">
             Edit Expense
           </Text>
@@ -180,7 +179,7 @@ export function ExpenseNotificationDrawer({
                   className="border border-gray-300 dark:border-neutral-700 rounded-lg p-3 text-gray-900 dark:text-white bg-white dark:bg-neutral-900"
                 />
                 <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  Enter the amount you're responsible for
+                  Enter the amount you&apos;re responsible for
                 </Text>
               </Card>
 
@@ -211,20 +210,18 @@ export function ExpenseNotificationDrawer({
                 </View>
               </Card>
 
-              <View className="flex-row space-x-3">
+              <View className="flex-row gap-3">
                 <Button
+                  title="Confirm & Track"
                   onPress={handleConfirmEdit}
                   className="flex-1 bg-green-500"
-                >
-                  <Text className="text-white font-medium">Confirm & Track</Text>
-                </Button>
+                />
                 <Button
+                  title="Cancel"
                   onPress={() => setEditingExpense(null)}
-                  variant="outlined"
+                  variant="outline"
                   className="flex-1"
-                >
-                  <Text className="text-gray-600 dark:text-gray-400 font-medium">Cancel</Text>
-                </Button>
+                />
               </View>
             </>
           )}
@@ -241,7 +238,7 @@ export function ExpenseNotificationDrawer({
         presentationStyle="pageSheet"
         onRequestClose={onClose}
       >
-        <View className="flex-1 bg-gray-50 dark:bg-neutral-950">
+        <View className="flex-1 bg-gray-50 dark:bg-neutral-950" style={{ paddingTop: insets.top }}>
           <View className="flex-row items-center justify-between p-4 border-b border-gray-200 dark:border-neutral-800">
             <View>
               <Text className="text-xl font-semibold text-gray-900 dark:text-white">
@@ -259,7 +256,7 @@ export function ExpenseNotificationDrawer({
             </TouchableOpacity>
           </View>
 
-          <ScrollView className="flex-1 p-4">
+          <ScrollView className="flex-1 p-4 mb-8">
             {detectedExpenses.length === 0 ? (
               <View className="items-center justify-center py-12">
                 <Text className="text-6xl mb-4">🔍</Text>
@@ -267,7 +264,7 @@ export function ExpenseNotificationDrawer({
                   No Expenses Detected
                 </Text>
                 <Text className="text-gray-500 dark:text-gray-400 text-center px-6">
-                  We didn't find any expenses in your recent messages. Try again later!
+                  We didn&apos;t find any expenses in your recent messages. Try again later!
                 </Text>
               </View>
             ) : (

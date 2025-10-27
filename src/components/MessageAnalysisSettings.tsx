@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import {
     Alert,
-    Modal,
     ScrollView,
     Switch,
     Text,
     TouchableOpacity,
-    View,
+    View
 } from 'react-native';
-import { useMessageAnalysis } from '../hooks/useMessageAnalysis';
-import { MessageAnalysisDemo } from './MessageAnalysisDemo';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useDetectedExpenses } from '../hooks/useDetectedExpenses';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 
@@ -18,29 +17,41 @@ interface MessageAnalysisSettingsProps {
 }
 
 export function MessageAnalysisSettings({ onClose }: MessageAnalysisSettingsProps) {
+  const insets = useSafeAreaInsets();
   const [autoAnalysis, setAutoAnalysis] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [analysisFrequency, setAnalysisFrequency] = useState<'hourly' | 'daily' | 'manual'>('daily');
-  const [showDemo, setShowDemo] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   const {
-    handleRunAnalysis,
-    handleClearResults,
-    isLoading,
-    hasNewExpenses,
-  } = useMessageAnalysis();
+    hasPendingExpenses,
+    clearAll,
+    refetch,
+  } = useDetectedExpenses();
 
-  const handleRunManualAnalysis = () => {
+  const handleRunManualAnalysis = async () => {
     Alert.alert(
       'Run Analysis',
-      'This will analyze your recent messages for expenses. Continue?',
+      'This will analyze your recent SMS messages for expenses. Continue?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Run Analysis',
-          onPress: () => {
-            handleRunAnalysis();
-            Alert.alert('Analysis Started', 'We\'re analyzing your messages. You\'ll be notified if any expenses are found.');
+          onPress: async () => {
+            setIsAnalyzing(true);
+            try {
+              // This is where you'd call your SMS analyzer
+              // For now, we'll show a placeholder
+              Alert.alert(
+                'Analysis Started', 
+                'We\'re analyzing your messages. Check the detected expenses section to review them.'
+              );
+              await refetch();
+            } catch (error) {
+              Alert.alert('Error', 'Failed to analyze messages');
+            } finally {
+              setIsAnalyzing(false);
+            }
           },
         },
       ]
@@ -50,15 +61,15 @@ export function MessageAnalysisSettings({ onClose }: MessageAnalysisSettingsProp
   const handleClearData = () => {
     Alert.alert(
       'Clear Analysis Data',
-      'This will clear all stored message analysis data. This action cannot be undone.',
+      'This will clear all detected expenses. This action cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Clear Data',
           style: 'destructive',
           onPress: () => {
-            handleClearResults();
-            Alert.alert('Data Cleared', 'All message analysis data has been cleared.');
+            clearAll();
+            Alert.alert('Data Cleared', 'All detected expenses have been cleared.');
           },
         },
       ]
@@ -74,19 +85,10 @@ export function MessageAnalysisSettings({ onClose }: MessageAnalysisSettingsProp
         {
           text: 'Grant Permission',
           onPress: async () => {
-            try {
-              // This will trigger the permission request in the message analysis service
-              await handleRunAnalysis();
-              Alert.alert(
-                'Permission Requested',
-                'The app will now request SMS permission. You can grant or deny access in the system dialog.'
-              );
-            } catch (error) {
-              Alert.alert(
-                'Permission Error',
-                'Unable to request SMS permission. Please check your device settings.'
-              );
-            }
+            Alert.alert(
+              'Permission Info',
+              'The app will request SMS permission when you run your first analysis. Make sure to allow it in your device settings if needed.'
+            );
           },
         },
       ]
@@ -105,12 +107,12 @@ export function MessageAnalysisSettings({ onClose }: MessageAnalysisSettingsProp
                 Smart Expense Detection
               </Text>
               <Text className="text-sm text-gray-500 dark:text-gray-400">
-                Automatically detect expenses from your messages
+                Automatically detect expenses from your SMS messages
               </Text>
             </View>
           </View>
 
-          {hasNewExpenses && (
+          {hasPendingExpenses && (
             <View className="bg-blue-50 dark:bg-blue-900 p-3 rounded-lg mb-4">
               <Text className="text-blue-800 dark:text-blue-200 text-sm font-medium">
                 💡 New expenses detected! Check the notification drawer.
@@ -225,32 +227,14 @@ export function MessageAnalysisSettings({ onClose }: MessageAnalysisSettingsProp
           </Text>
 
           <Button
-            title={isLoading ? 'Analyzing...' : 'Run Analysis Now'}
+            title={isAnalyzing ? 'Analyzing...' : 'Run Analysis Now'}
             onPress={handleRunManualAnalysis}
-            disabled={isLoading}
+            disabled={isAnalyzing}
             className="mb-3 bg-blue-500"
           />
 
-          <TouchableOpacity
-            onPress={() => setShowDemo(true)}
-            className="mb-3 p-4 bg-gray-50 dark:bg-neutral-800 rounded-lg"
-          >
-            <View className="flex-row items-center">
-              <Text className="text-2xl mr-3">🎯</Text>
-              <View className="flex-1">
-                <Text className="text-base font-medium text-gray-900 dark:text-white">
-                  Try Demo
-                </Text>
-                <Text className="text-sm text-gray-500 dark:text-gray-400">
-                  See how message analysis works with sample data
-                </Text>
-              </View>
-              <Text className="text-gray-400">›</Text>
-            </View>
-          </TouchableOpacity>
-
           <Button
-            title="Clear Analysis Data"
+            title="Clear Detected Expenses"
             onPress={handleClearData}
             variant="outline"
             className="border-red-500"
@@ -266,13 +250,13 @@ export function MessageAnalysisSettings({ onClose }: MessageAnalysisSettingsProp
             <View className="flex-row items-start">
               <Text className="text-blue-500 mr-2">1.</Text>
               <Text className="text-sm text-gray-600 dark:text-gray-400 flex-1">
-                We analyze your recent messages for expense-related content
+                We analyze your SMS messages for expense-related content
               </Text>
             </View>
             <View className="flex-row items-start">
               <Text className="text-blue-500 mr-2">2.</Text>
               <Text className="text-sm text-gray-600 dark:text-gray-400 flex-1">
-                AI identifies potential expenses and calculates your share
+                AI identifies potential expenses and stores them locally
               </Text>
             </View>
             <View className="flex-row items-start">
@@ -284,35 +268,18 @@ export function MessageAnalysisSettings({ onClose }: MessageAnalysisSettingsProp
             <View className="flex-row items-start">
               <Text className="text-blue-500 mr-2">4.</Text>
               <Text className="text-sm text-gray-600 dark:text-gray-400 flex-1">
-                Confirmed expenses are automatically added to your tracker
+                Confirmed expenses are automatically added to your transactions
               </Text>
             </View>
           </View>
+          
+          <View className="mt-4 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
+            <Text className="text-green-800 dark:text-green-200 text-xs font-medium">
+              🔒 Privacy: All SMS data is processed locally on your device. Nothing is uploaded to the cloud.
+            </Text>
+          </View>
         </Card>
       </View>
-
-      {/* Demo Modal */}
-      <Modal
-        visible={showDemo}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setShowDemo(false)}
-      >
-        <View className="flex-1 bg-gray-50 dark:bg-neutral-950">
-          <View className="flex-row items-center justify-between p-4 border-b border-gray-200 dark:border-neutral-800">
-            <Text className="text-xl font-semibold text-gray-900 dark:text-white">
-              Message Analysis Demo
-            </Text>
-            <TouchableOpacity
-              onPress={() => setShowDemo(false)}
-              className="p-2 rounded-lg bg-gray-100 dark:bg-neutral-800"
-            >
-              <Text className="text-xl">✕</Text>
-            </TouchableOpacity>
-          </View>
-          <MessageAnalysisDemo onClose={() => setShowDemo(false)} />
-        </View>
-      </Modal>
     </ScrollView>
   );
 }

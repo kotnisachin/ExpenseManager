@@ -1,6 +1,6 @@
 import { ExpenseNotificationDrawer } from '@/src/components/ExpenseNotificationDrawer';
 import { Card } from '@/src/components/ui/Card';
-import { useMessageAnalysis } from '@/src/hooks/useMessageAnalysis';
+import { useDetectedExpenses } from '@/src/hooks/useDetectedExpenses';
 import { useMonthlyTotals } from '@/src/hooks/useTransactions';
 import { formatCurrency } from '@/src/utils/currency';
 import { formatMonth, getNextMonth, getPreviousMonth } from '@/src/utils/dates';
@@ -10,21 +10,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function DashboardScreen() {
   const [selectedMonth, setSelectedMonth] = useState(new Date());
-  const [showAnalysisFeedback, setShowAnalysisFeedback] = useState(false);
+  const [showDrawer, setShowDrawer] = useState(false);
   const { data: totals, isLoading, error } = useMonthlyTotals(selectedMonth);
   const insets = useSafeAreaInsets();
   
-  // Message analysis hook
+  // Detected expenses hook
   const {
-    showNotificationDrawer,
     detectedExpenses,
-    handleConfirmExpense,
-    handleDismissExpense,
-    handleCloseDrawer,
-    handleRunAnalysis,
-    hasNewExpenses,
-    isLoading: isAnalyzing,
-  } = useMessageAnalysis();
+    hasPendingExpenses,
+    acceptExpense,
+    rejectExpense,
+    isAccepting,
+    isRejecting,
+  } = useDetectedExpenses();
 
   const handlePreviousMonth = () => {
     setSelectedMonth(getPreviousMonth(selectedMonth));
@@ -34,18 +32,12 @@ export default function DashboardScreen() {
     setSelectedMonth(getNextMonth(selectedMonth));
   };
 
-  const handleRefreshExpenses = () => {
-    setShowAnalysisFeedback(true);
-    handleRunAnalysis();
-    
-    // Hide feedback after 4 seconds to allow for analysis completion
-    setTimeout(() => {
-      setShowAnalysisFeedback(false);
-    }, 4000);
+  const handleToggleDrawer = () => {
+    setShowDrawer(!showDrawer);
   };
 
-  const budgetProgress = totals
-    ? Math.min((totals.totalSpent / (totals.totalSpent + Math.max(totals.budgetRemaining, 0))) * 100, 100)
+  const budgetProgress = totals && totals.monthlyBudget > 0
+    ? Math.min((totals.totalSpent / totals.monthlyBudget) * 100, 100)
     : 0;
 
   return (
@@ -59,7 +51,7 @@ export default function DashboardScreen() {
           <Text className="text-2xl font-bold text-gray-900 dark:text-white">
             Dashboard
           </Text>
-          {hasNewExpenses && (
+          {hasPendingExpenses && (
             <View className="ml-3 flex-row items-center">
               <View className="w-3 h-3 bg-red-500 rounded-full" />
               <Text className="ml-1 text-xs text-red-500 font-medium">
@@ -70,12 +62,12 @@ export default function DashboardScreen() {
         </View>
         
         <TouchableOpacity
-          onPress={handleRefreshExpenses}
-          disabled={isAnalyzing}
+          onPress={handleToggleDrawer}
+          disabled={isAccepting || isRejecting}
           className="p-2 rounded-lg bg-blue-500 active:bg-blue-600 disabled:bg-gray-300"
           style={{ minWidth: 40, minHeight: 40 }}
         >
-          {isAnalyzing ? (
+          {(isAccepting || isRejecting) ? (
             <ActivityIndicator size="small" color="white" />
           ) : (
             <Text className="text-white text-lg">🔔</Text>
@@ -104,24 +96,6 @@ export default function DashboardScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Analysis Feedback */}
-      {showAnalysisFeedback && (
-        <View className="px-6 py-2">
-          <Card className="bg-blue-50 dark:bg-blue-900 border-blue-200 dark:border-blue-800">
-            <View className="flex-row items-center">
-              <Text className="text-2xl mr-3">🔍</Text>
-              <View className="flex-1">
-                <Text className="text-blue-800 dark:text-blue-200 font-medium">
-                  {isAnalyzing ? 'Analyzing messages...' : 'Scanning for new expenses'}
-                </Text>
-                <Text className="text-blue-600 dark:text-blue-300 text-sm">
-                  Checking your recent messages for expense patterns
-                </Text>
-              </View>
-            </View>
-          </Card>
-        </View>
-      )}
 
       <View className="px-6 py-6">
         {isLoading ? (
@@ -210,11 +184,27 @@ export default function DashboardScreen() {
 
       {/* Expense Notification Drawer */}
       <ExpenseNotificationDrawer
-        visible={showNotificationDrawer}
-        onClose={handleCloseDrawer}
-        detectedExpenses={detectedExpenses}
-        onConfirmExpense={handleConfirmExpense}
-        onDismissExpense={handleDismissExpense}
+        visible={showDrawer}
+        onClose={() => setShowDrawer(false)}
+        detectedExpenses={detectedExpenses.map(e => ({
+          id: e.id,
+          amount: e.amount,
+          description: e.description,
+          merchant: e.merchant,
+          category: e.category,
+          confidence: e.confidence,
+          messageContent: e.smsContent,
+          timestamp: e.smsTimestamp,
+          participants: e.participants,
+          userShare: e.userShare,
+          totalAmount: e.totalAmount,
+        }))}
+        onConfirmExpense={async (expense, userShare, categoryId) => {
+          await acceptExpense({ expenseId: expense.id, categoryId });
+        }}
+        onDismissExpense={(expenseId) => {
+          rejectExpense(expenseId);
+        }}
       />
     </ScrollView>
   );

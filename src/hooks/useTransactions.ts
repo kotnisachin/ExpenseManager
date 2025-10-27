@@ -60,9 +60,23 @@ export function useMonthlyTotals(month: Date) {
   const monthEnd = getMonthEnd(month);
 
   return useQuery({
-    queryKey: [MONTHLY_TOTALS_QUERY_KEY, user?.id, monthStart, monthEnd],
+    queryKey: [MONTHLY_TOTALS_QUERY_KEY, user?.id, monthStart, monthEnd, profile?.monthly_budget],
     queryFn: async () => {
       if (!user) throw new Error('User not authenticated');
+
+      // Fetch profile to ensure we have the latest budget
+      let budget = 0;
+      if (profile) {
+        budget = profile.monthly_budget || 0;
+      } else {
+        // If profile not in store, fetch it directly
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('monthly_budget')
+          .eq('id', user.id)
+          .single();
+        budget = profileData?.monthly_budget || 0;
+      }
 
       // Fetch all transactions for the month
       const { data: transactions, error } = await supabase
@@ -86,7 +100,6 @@ export function useMonthlyTotals(month: Date) {
         .filter((t) => t.type === 'income')
         .reduce((sum, t) => sum + Number(t.amount), 0);
 
-      const budget = profile?.monthly_budget || 0;
       const budgetRemaining = budget - totalSpent;
 
       // Calculate category breakdown
@@ -119,6 +132,7 @@ export function useMonthlyTotals(month: Date) {
       return {
         totalSpent,
         totalIncome,
+        monthlyBudget: budget,
         budgetRemaining,
         categoriesBreakdown,
       } as MonthlyTotals;
@@ -170,6 +184,34 @@ export function useCreateTransaction() {
     },
     onSuccess: () => {
       // Invalidate all transaction-related queries
+      queryClient.invalidateQueries({ queryKey: [TRANSACTIONS_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [MONTHLY_TOTALS_QUERY_KEY] });
+    },
+  });
+}
+
+export function useUpdateTransaction() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ 
+      transactionId, 
+      updates 
+    }: { 
+      transactionId: string; 
+      updates: Partial<Omit<CreateTransaction, 'user_id'>>
+    }) => {
+      const { data, error } = await supabase
+        .from('transactions')
+        .update(updates)
+        .eq('id', transactionId)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data as Transaction;
+    },
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [TRANSACTIONS_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [MONTHLY_TOTALS_QUERY_KEY] });
     },

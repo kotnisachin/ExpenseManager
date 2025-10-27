@@ -54,6 +54,7 @@ export type CreateTransactionSplit = Omit<TransactionSplit, 'id'>;
 export interface MonthlyTotals {
   totalSpent: number;
   totalIncome: number;
+  monthlyBudget: number;
   budgetRemaining: number;
   categoriesBreakdown: CategorySpending[];
 }

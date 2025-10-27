@@ -6,7 +6,7 @@ import { useCreateTransaction } from '@/src/hooks/useTransactions';
 import { formatCurrencyInput } from '@/src/utils/currency';
 import { getCurrentDateTime } from '@/src/utils/dates';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
     Alert,
     KeyboardAvoidingView,
@@ -17,11 +17,13 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AddExpenseModal() {
   const router = useRouter();
   const createTransaction = useCreateTransaction();
   const { data: categories = [] } = useCategories();
+  const insets = useSafeAreaInsets();
 
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -124,7 +126,7 @@ export default function AddExpenseModal() {
     >
       <View className="flex-1 bg-gray-50 dark:bg-neutral-950">
         {/* Header */}
-        <View className="bg-white dark:bg-neutral-900 px-6 py-4 border-b border-gray-200 dark:border-neutral-800">
+        <View className="bg-white dark:bg-neutral-900 px-6 border-b border-gray-200 dark:border-neutral-800" style={{ paddingTop: insets.top + 16, paddingBottom: 16 }}>
           <View className="flex-row items-center justify-between">
             <TouchableOpacity onPress={() => router.back()}>
               <Text className="text-blue-500 text-base font-medium">Cancel</Text>
@@ -249,7 +251,7 @@ export default function AddExpenseModal() {
           onRequestClose={() => setShowCategoryPicker(false)}
         >
           <View className="flex-1 justify-end bg-black/50">
-            <View className="bg-white dark:bg-neutral-900 rounded-t-3xl p-6 max-h-96">
+            <View className="bg-white dark:bg-neutral-900 rounded-t-3xl p-6 max-h-96" style={{ paddingBottom: insets.bottom + 24 }}>
               <Text className="text-xl font-bold text-gray-900 dark:text-white mb-4">
                 Select Category
               </Text>

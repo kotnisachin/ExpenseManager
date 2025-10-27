@@ -2,10 +2,12 @@ import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
 import { Input } from '@/src/components/ui/Input';
 import { useAuth } from '@/src/hooks/useAuth';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function LoginScreen() {
+  const insets = useSafeAreaInsets();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -73,7 +75,7 @@ export default function LoginScreen() {
     >
       <ScrollView
         className="flex-1 bg-gray-50 dark:bg-neutral-950"
-        contentContainerClassName="flex-grow justify-center px-6 py-12"
+        contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 24 }}
       >
         <View className="mb-8">
           <Text className="text-4xl font-bold text-gray-900 dark:text-white text-center mb-2">

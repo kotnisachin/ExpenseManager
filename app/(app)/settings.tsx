@@ -7,10 +7,12 @@ import { useSeedDefaultCategories } from '@/src/hooks/useCategories';
 import { formatCurrencyInput } from '@/src/utils/currency';
 import { useEffect, useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function SettingsScreen() {
   const { user, profile, signOut, updateProfile, isLoading } = useAuth();
   const { seedCategories, isLoading: isSeedingCategories } = useSeedDefaultCategories();
+  const insets = useSafeAreaInsets();
   
   const [budget, setBudget] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -79,7 +81,7 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView className="flex-1 bg-gray-50 dark:bg-neutral-950">
-      <View className="px-6 py-6">
+      <View className="px-6" style={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }}>
         {/* Profile Section */}
         <Card className="mb-6">
           <Text className="text-xl font-bold text-gray-900 dark:text-white mb-4">
@@ -190,7 +192,7 @@ export default function SettingsScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setShowMessageAnalysis(false)}
       >
-        <View className="flex-1 bg-gray-50 dark:bg-neutral-950">
+        <View className="flex-1 bg-gray-50 dark:bg-neutral-950" style={{ paddingTop: insets.top }}>
           <View className="flex-row items-center justify-between p-4 border-b border-gray-200 dark:border-neutral-800">
             <Text className="text-xl font-semibold text-gray-900 dark:text-white">
               Message Analysis

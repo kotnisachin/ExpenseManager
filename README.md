@@ -10,6 +10,8 @@ A modern, full-featured expense tracking application built with React Native, Ex
 - 🔄 **Infinite Scroll** - Smooth pagination for transaction lists
 - 🤝 **Expense Splitting** - Split expenses with friends and track individual shares
 - 📱 **Categories** - Organize expenses with customizable categories
+- 📨 **SMS Reading & Analysis** - Auto-detect expenses from SMS messages (Android only)
+- 🤖 **AI Expense Detection** - Smart expense extraction from messages
 - 🌙 **Dark Mode** - Beautiful dark mode support
 - ⚡ **Optimistic Updates** - Fast, responsive UI with TanStack Query
 
@@ -154,7 +156,26 @@ After launching the app:
 - Update your display name
 - Set/adjust monthly budget
 - Create default categories
+- Enable/disable message analysis
+- Analyze SMS messages for expenses (Android only)
 - Sign out
+
+### SMS Message Analysis (Android Only)
+
+The app can read and analyze your SMS messages to automatically detect expenses. This feature:
+
+- **Requires Development Build** (doesn't work with Expo Go)
+- **Only works on Android** (iOS doesn't allow SMS access)
+- **Requires SMS permission** from the user
+- **Processes messages locally** (no data sent to servers)
+
+📖 **For detailed setup instructions, see [SMS_READING_GUIDE.md](./SMS_READING_GUIDE.md)**
+
+Quick start:
+1. Build development version: `npx expo run:android`
+2. Enable in Settings → "Message Analysis"
+3. Grant SMS permission when prompted
+4. Tap "Analyze Messages" to detect expenses
 
 ## 🗄️ Database Schema
 

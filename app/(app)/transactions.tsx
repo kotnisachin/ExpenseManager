@@ -1,11 +1,12 @@
 import { Card } from '@/src/components/ui/Card';
-import { useDeleteTransaction, useTransactions } from '@/src/hooks/useTransactions';
+import { useCategories } from '@/src/hooks/useCategories';
+import { useDeleteTransaction, useTransactions, useUpdateTransaction } from '@/src/hooks/useTransactions';
 import { Transaction } from '@/src/types/db';
 import { formatCurrency } from '@/src/utils/currency';
 import { formatDate } from '@/src/utils/dates';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Modal, RefreshControl, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TransactionsScreen() {
@@ -13,6 +14,9 @@ export default function TransactionsScreen() {
   const [selectedMonth] = useState<Date | undefined>(undefined); // undefined = all transactions
   const [selectedTransactions, setSelectedTransactions] = useState<Set<string>>(new Set());
   const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+  const [editNote, setEditNote] = useState('');
+  const [editCategoryId, setEditCategoryId] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
 
   const {
@@ -25,13 +29,40 @@ export default function TransactionsScreen() {
     isRefetching,
   } = useTransactions({ month: selectedMonth });
 
+  const { data: categories } = useCategories();
   const deleteTransaction = useDeleteTransaction();
+  const updateTransaction = useUpdateTransaction();
 
   const transactions = data?.pages.flatMap((page) => page) || [];
 
   const handleLoadMore = () => {
     if (hasNextPage && !isFetchingNextPage) {
       fetchNextPage();
+    }
+  };
+
+  const handleEditTransaction = (transaction: Transaction) => {
+    setEditingTransaction(transaction);
+    setEditNote(transaction.note || '');
+    setEditCategoryId(transaction.category_id);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingTransaction) return;
+
+    try {
+      await updateTransaction.mutateAsync({
+        transactionId: editingTransaction.id,
+        updates: {
+          note: editNote || null,
+          category_id: editCategoryId,
+        },
+      });
+      setEditingTransaction(null);
+      Alert.alert('Success', 'Transaction updated successfully');
+    } catch (err) {
+      console.error('Failed to update transaction:', err);
+      Alert.alert('Error', 'Failed to update transaction. Please try again.');
     }
   };
 
@@ -48,7 +79,8 @@ export default function TransactionsScreen() {
             try {
               await deleteTransaction.mutateAsync(transaction.id);
               Alert.alert('Success', 'Transaction deleted successfully');
-            } catch (error) {
+            } catch (err) {
+              console.error('Failed to delete transaction:', err);
               Alert.alert('Error', 'Failed to delete transaction. Please try again.');
             }
           },
@@ -76,7 +108,8 @@ export default function TransactionsScreen() {
               setSelectedTransactions(new Set());
               setIsSelectionMode(false);
               Alert.alert('Success', `${count} transaction${count > 1 ? 's' : ''} deleted successfully`);
-            } catch (error) {
+            } catch (err) {
+              console.error('Failed to delete transactions:', err);
               Alert.alert('Error', 'Failed to delete some transactions. Please try again.');
             }
           },
@@ -195,15 +228,26 @@ export default function TransactionsScreen() {
             </Text>
 
             {!isSelectionMode && (
-              <TouchableOpacity
-                onPress={() => handleDeleteTransaction(item)}
-                className="mt-2 p-2 rounded-lg bg-red-100 dark:bg-red-900"
-                disabled={deleteTransaction.isPending}
-              >
-                <Text className="text-red-600 dark:text-red-400 text-sm font-medium">
-                  {deleteTransaction.isPending ? 'Deleting...' : 'Delete'}
-                </Text>
-              </TouchableOpacity>
+              <View>
+                <TouchableOpacity
+                  onPress={() => handleEditTransaction(item)}
+                  className="mb-2 p-2 rounded-lg bg-blue-100 dark:bg-blue-900"
+                  disabled={updateTransaction.isPending}
+                >
+                  <Text className="text-blue-600 dark:text-blue-400 text-sm font-medium">
+                    Edit
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => handleDeleteTransaction(item)}
+                  className="p-2 rounded-lg bg-red-100 dark:bg-red-900"
+                  disabled={deleteTransaction.isPending}
+                >
+                  <Text className="text-red-600 dark:text-red-400 text-sm font-medium">
+                    {deleteTransaction.isPending ? 'Deleting...' : 'Delete'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             )}
           </View>
         </TouchableOpacity>
@@ -299,6 +343,132 @@ export default function TransactionsScreen() {
       >
         <Text className="text-white text-3xl font-bold">+</Text>
       </TouchableOpacity>
+
+      {/* Edit Transaction Modal */}
+      <Modal
+        visible={!!editingTransaction}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditingTransaction(null)}
+      >
+        <View className="flex-1 bg-black/50">
+          <View className="flex-1 justify-end">
+            <View className="bg-white dark:bg-neutral-900 rounded-t-3xl p-6" style={{ paddingBottom: insets.bottom + 24 }}>
+              <View className="flex-row items-center justify-between mb-6">
+                <Text className="text-2xl font-bold text-gray-900 dark:text-white">
+                  Edit Transaction
+                </Text>
+                <TouchableOpacity onPress={() => setEditingTransaction(null)}>
+                  <Text className="text-gray-500 dark:text-gray-400 text-2xl">✕</Text>
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {/* Amount (read-only) */}
+                {editingTransaction && (
+                  <View className="mb-4">
+                    <Text className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Amount
+                    </Text>
+                    <View className="bg-gray-100 dark:bg-neutral-800 rounded-lg p-4">
+                      <Text className="text-lg font-bold text-gray-900 dark:text-white">
+                        {editingTransaction.type === 'expense' ? '-' : '+'}{formatCurrency(editingTransaction.amount)}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                {/* Note */}
+                <View className="mb-4">
+                  <Text className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Description
+                  </Text>
+                  <TextInput
+                    value={editNote}
+                    onChangeText={setEditNote}
+                    placeholder="Add a note..."
+                    placeholderTextColor="#9CA3AF"
+                    className="bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg p-4 text-gray-900 dark:text-white"
+                    multiline
+                    numberOfLines={3}
+                  />
+                </View>
+
+                {/* Category */}
+                <View className="mb-4">
+                  <Text className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Category
+                  </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View className="flex-row space-x-2">
+                      {/* No Category Option */}
+                      <TouchableOpacity
+                        onPress={() => setEditCategoryId(null)}
+                        className={`px-4 py-3 rounded-lg border-2 min-w-24 items-center justify-center ${
+                          !editCategoryId
+                            ? 'bg-blue-50 dark:bg-blue-900 border-blue-500'
+                            : 'bg-white dark:bg-neutral-800 border-gray-300 dark:border-neutral-700'
+                        }`}
+                      >
+                        <Text className="text-2xl mb-1">❓</Text>
+                        <Text className={`text-sm font-medium ${
+                          !editCategoryId
+                            ? 'text-blue-600 dark:text-blue-400'
+                            : 'text-gray-700 dark:text-gray-300'
+                        }`}>
+                          None
+                        </Text>
+                      </TouchableOpacity>
+
+                      {categories?.map((category, idx) => (
+                        <TouchableOpacity
+                          key={category.id}
+                          onPress={() => setEditCategoryId(category.id)}
+                          className={`px-4 py-3 rounded-lg border-2 ml-2 min-w-24 items-center justify-center ${
+                            editCategoryId === category.id
+                              ? 'bg-blue-50 dark:bg-blue-900 border-blue-500'
+                              : 'bg-white dark:bg-neutral-800 border-gray-300 dark:border-neutral-700'
+                          }`}
+                        >
+                          <Text className="text-2xl mb-1">{category.icon}</Text>
+                          <Text className={`text-sm font-medium ${
+                            editCategoryId === category.id
+                              ? 'text-blue-600 dark:text-blue-400'
+                              : 'text-gray-700 dark:text-gray-300'
+                          }`}>
+                            {category.name}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </ScrollView>
+                </View>
+
+                {/* Action Buttons */}
+                <View className="flex-row space-x-3 mt-4">
+                  <TouchableOpacity
+                    onPress={() => setEditingTransaction(null)}
+                    className="flex-1 bg-gray-200 dark:bg-neutral-800 rounded-lg p-4"
+                  >
+                    <Text className="text-center text-gray-700 dark:text-gray-300 font-semibold">
+                      Cancel
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={handleSaveEdit}
+                    disabled={updateTransaction.isPending}
+                    className="flex-1 bg-blue-500 rounded-lg p-4 disabled:bg-gray-400"
+                  >
+                    <Text className="text-center text-white font-semibold">
+                      {updateTransaction.isPending ? 'Saving...' : 'Save Changes'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
