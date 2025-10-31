@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DetectedExpense } from '../services/messageAnalysis';
+import { DetectedExpense } from '../types/local';
 import { formatCurrency } from '../utils/currency';
 import { formatDate } from '../utils/dates';
 import { Button } from './ui/Button';
@@ -21,6 +21,8 @@ interface ExpenseNotificationDrawerProps {
   detectedExpenses: DetectedExpense[];
   onConfirmExpense: (expense: DetectedExpense, userShare: number, category?: string) => void;
   onDismissExpense: (expenseId: string) => void;
+  initialExpenseId?: string;
+  onInitialExpenseHandled?: () => void;
 }
 
 // const { height: screenHeight } = Dimensions.get('window');
@@ -31,11 +33,14 @@ export function ExpenseNotificationDrawer({
   detectedExpenses,
   onConfirmExpense,
   onDismissExpense,
+  initialExpenseId,
+  onInitialExpenseHandled,
 }: ExpenseNotificationDrawerProps) {
   const insets = useSafeAreaInsets();
   const [editingExpense, setEditingExpense] = useState<DetectedExpense | null>(null);
   const [userShare, setUserShare] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
+  const [hasOpenedInitial, setHasOpenedInitial] = useState(false);
 
   const categories = [
     { id: 'food', name: 'Food & Dining', icon: '🍽️' },
@@ -52,6 +57,24 @@ export function ExpenseNotificationDrawer({
     setUserShare(expense.userShare?.toString() || expense.amount.toString());
     setSelectedCategory(expense.category || '');
   };
+
+  useEffect(() => {
+    if (!visible) {
+      setHasOpenedInitial(false);
+      return;
+    }
+
+    if (initialExpenseId && !hasOpenedInitial) {
+      const target = detectedExpenses.find((expense) => expense.id === initialExpenseId);
+      if (target) {
+        setEditingExpense(target);
+        setUserShare(target.userShare?.toString() || target.amount.toString());
+        setSelectedCategory(target.category || '');
+        setHasOpenedInitial(true);
+        onInitialExpenseHandled?.();
+      }
+    }
+  }, [visible, initialExpenseId, detectedExpenses, hasOpenedInitial, onInitialExpenseHandled]);
 
   const handleConfirmEdit = () => {
     if (!editingExpense || !userShare) return;
@@ -85,7 +108,7 @@ export function ExpenseNotificationDrawer({
             </Text>
           )}
           <Text className="text-sm text-gray-500 dark:text-gray-400">
-            {formatDate(expense.timestamp)}
+            {formatDate(expense.smsTimestamp)}
           </Text>
         </View>
         <View className="items-end">
@@ -105,7 +128,7 @@ export function ExpenseNotificationDrawer({
           Original message:
         </Text>
         <Text className="text-sm text-gray-800 dark:text-gray-200 italic">
-          &quot;{expense.messageContent}&quot;
+          &quot;{expense.smsContent}&quot;
         </Text>
       </View>
 

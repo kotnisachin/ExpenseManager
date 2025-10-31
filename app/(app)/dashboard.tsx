@@ -4,15 +4,19 @@ import { useDetectedExpenses } from '@/src/hooks/useDetectedExpenses';
 import { useMonthlyTotals } from '@/src/hooks/useTransactions';
 import { formatCurrency } from '@/src/utils/currency';
 import { formatMonth, getNextMonth, getPreviousMonth } from '@/src/utils/dates';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function DashboardScreen() {
   const [selectedMonth, setSelectedMonth] = useState(new Date());
   const [showDrawer, setShowDrawer] = useState(false);
+  const [focusedExpenseId, setFocusedExpenseId] = useState<string | undefined>(undefined);
   const { data: totals, isLoading, error } = useMonthlyTotals(selectedMonth);
   const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ focusExpenseId?: string }>();
+  const router = useRouter();
   
   // Detected expenses hook
   const {
@@ -33,8 +37,19 @@ export default function DashboardScreen() {
   };
 
   const handleToggleDrawer = () => {
+    if (showDrawer) {
+      setFocusedExpenseId(undefined);
+    }
     setShowDrawer(!showDrawer);
   };
+
+  useEffect(() => {
+    if (typeof params.focusExpenseId === 'string' && params.focusExpenseId.length > 0) {
+      setFocusedExpenseId(params.focusExpenseId);
+      setShowDrawer(true);
+      router.replace({ pathname: '/(app)/dashboard', params: {} });
+    }
+  }, [params.focusExpenseId, router]);
 
   const budgetProgress = totals && totals.monthlyBudget > 0
     ? Math.min((totals.totalSpent / totals.monthlyBudget) * 100, 100)
@@ -185,22 +200,15 @@ export default function DashboardScreen() {
       {/* Expense Notification Drawer */}
       <ExpenseNotificationDrawer
         visible={showDrawer}
-        onClose={() => setShowDrawer(false)}
-        detectedExpenses={detectedExpenses.map(e => ({
-          id: e.id,
-          amount: e.amount,
-          description: e.description,
-          merchant: e.merchant,
-          category: e.category,
-          confidence: e.confidence,
-          messageContent: e.smsContent,
-          timestamp: e.smsTimestamp,
-          participants: e.participants,
-          userShare: e.userShare,
-          totalAmount: e.totalAmount,
-        }))}
+        onClose={() => {
+          setShowDrawer(false);
+          setFocusedExpenseId(undefined);
+        }}
+        detectedExpenses={detectedExpenses}
+        initialExpenseId={focusedExpenseId}
+        onInitialExpenseHandled={() => setFocusedExpenseId(undefined)}
         onConfirmExpense={async (expense, userShare, categoryId) => {
-          await acceptExpense({ expenseId: expense.id, categoryId });
+          await acceptExpense({ expenseId: expense.id, categoryId, userShare });
         }}
         onDismissExpense={(expenseId) => {
           rejectExpense(expenseId);

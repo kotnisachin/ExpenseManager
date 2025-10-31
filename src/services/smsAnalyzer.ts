@@ -102,7 +102,13 @@ class SmsAnalyzerService {
   private async saveDetectedExpense(expense: DetectedExpense): Promise<void> {
     try {
       const existing = await this.getDetectedExpenses();
-      const updated = [expense, ...existing];
+      const isDuplicate = existing.some((item) =>
+        item.smsContent === expense.smsContent &&
+        item.smsSender === expense.smsSender &&
+        item.smsTimestamp === expense.smsTimestamp
+      );
+
+      const updated = isDuplicate ? existing : [expense, ...existing];
       await AsyncStorage.setItem(DETECTED_EXPENSES_KEY, JSON.stringify(updated));
     } catch (error) {
       console.error('[SMS Analyzer] Error saving detected expense:', error);

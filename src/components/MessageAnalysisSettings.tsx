@@ -1,23 +1,23 @@
 import { useState } from 'react';
 import {
     Alert,
+    Platform,
     ScrollView,
     Switch,
     Text,
     TouchableOpacity,
     View
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDetectedExpenses } from '../hooks/useDetectedExpenses';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
+import { PERMISSIONS, RESULTS, requestMultiple } from 'react-native-permissions';
 
 interface MessageAnalysisSettingsProps {
   onClose?: () => void;
 }
 
 export function MessageAnalysisSettings({ onClose }: MessageAnalysisSettingsProps) {
-  const insets = useSafeAreaInsets();
   const [autoAnalysis, setAutoAnalysis] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [analysisFrequency, setAnalysisFrequency] = useState<'hourly' | 'daily' | 'manual'>('daily');
@@ -43,11 +43,11 @@ export function MessageAnalysisSettings({ onClose }: MessageAnalysisSettingsProp
               // This is where you'd call your SMS analyzer
               // For now, we'll show a placeholder
               Alert.alert(
-                'Analysis Started', 
+                'Analysis Started',
                 'We\'re analyzing your messages. Check the detected expenses section to review them.'
               );
               await refetch();
-            } catch (error) {
+            } catch (_error) {
               Alert.alert('Error', 'Failed to analyze messages');
             } finally {
               setIsAnalyzing(false);
@@ -76,23 +76,33 @@ export function MessageAnalysisSettings({ onClose }: MessageAnalysisSettingsProp
     );
   };
 
-  const handleRequestPermissions = () => {
-    Alert.alert(
-      'SMS Access Required',
-      'To analyze your SMS messages for expenses, we need permission to read your SMS inbox. This data stays on your device and is not shared with external servers.',
-      [
-        { text: 'Not Now', style: 'cancel' },
-        {
-          text: 'Grant Permission',
-          onPress: async () => {
-            Alert.alert(
-              'Permission Info',
-              'The app will request SMS permission when you run your first analysis. Make sure to allow it in your device settings if needed.'
-            );
-          },
-        },
-      ]
-    );
+  const handleRequestPermissions = async () => {
+    if (Platform.OS !== 'android') {
+      Alert.alert('Unavailable', 'SMS analysis is only supported on Android devices.');
+      return;
+    }
+
+    try {
+      const statuses = await requestMultiple([
+        PERMISSIONS.ANDROID.READ_SMS,
+        PERMISSIONS.ANDROID.RECEIVE_SMS,
+        PERMISSIONS.ANDROID.POST_NOTIFICATIONS,
+      ]);
+
+      const denied = Object.values(statuses).filter((status) => status !== RESULTS.GRANTED);
+
+      if (denied.length === 0) {
+        Alert.alert('Permissions Granted', 'SMS and notification access have been enabled.');
+      } else {
+        Alert.alert(
+          'Action Needed',
+          'Some permissions were not granted. Please enable SMS and notification access in system settings to detect expenses automatically.'
+        );
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Unable to request permissions. Please try again from system settings.');
+      console.error('[Permissions] Failed to request SMS permissions', error);
+    }
   };
 
   return (
