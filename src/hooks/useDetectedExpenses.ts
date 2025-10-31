@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createTransactionForDetectedExpense } from '../services/expenseAutomation';
 import { smsAnalyzerService } from '../services/smsAnalyzer';
-import { useCreateTransaction } from './useTransactions';
 
 const DETECTED_EXPENSES_QUERY_KEY = 'detectedExpenses';
 
 export function useDetectedExpenses() {
   const queryClient = useQueryClient();
-  const createTransaction = useCreateTransaction();
 
   // Fetch detected expenses from local storage
   const { data: detectedExpenses, isLoading, refetch } = useQuery({
@@ -21,38 +20,25 @@ export function useDetectedExpenses() {
     mutationFn: async ({
       expenseId,
       categoryId,
+      userShare,
     }: {
       expenseId: string;
       categoryId?: string;
+      userShare?: number;
     }) => {
       console.log('[Detected Expenses] Accepting expense:', expenseId);
-      
-      // Find the expense
-      const expense = detectedExpenses?.find(e => e.id === expenseId);
-      if (!expense) {
-        throw new Error('Expense not found');
-      }
 
-      // Create transaction in database
-      const transaction = await createTransaction.mutateAsync({
-        transaction: {
-          amount: expense.userShare || expense.amount,
-          type: 'expense' as const,
-          category_id: categoryId || null,
-          note: `${expense.description}${expense.merchant ? ` at ${expense.merchant}` : ''} (from SMS: ${expense.smsSender})`,
-          occurred_at: expense.smsTimestamp,
-          is_shared: expense.isShared,
-        },
-        splits: expense.isShared && expense.participants ? 
-          expense.participants.map(participant => ({
-            participant_name: participant,
-            share_amount: (expense.totalAmount || expense.amount) / (expense.participants?.length || 1),
-          })) : undefined,
+      const transaction = await createTransactionForDetectedExpense({
+        expenseId,
+        categoryId,
+        userShare,
+        notifyOnSuccess: false,
       });
 
-      // Remove from local storage
-      await smsAnalyzerService.removeDetectedExpense(expenseId);
-      
+      if (!transaction) {
+        throw new Error('Failed to create transaction');
+      }
+
       console.log('[Detected Expenses] ✅ Accepted and created transaction:', transaction.id);
       return transaction;
     },
